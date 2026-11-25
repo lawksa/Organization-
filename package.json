@@ -1,0 +1,16 @@
+{
+  "name": "mawaeed-bot",
+  "version": "1.0.0",
+  "description": "بوت تيليجرام خاص لتنظيم المواعيد: تكتب أو ترسل صوت، يسجل الموعد ويذكّرك",
+  "type": "module",
+  "private": true,
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "start": "node --no-warnings src/index.js",
+    "test": "node --no-warnings --test test/*.test.js"
+  },
+  "dependencies": {
+    "grammy": "^1.38.0",
+    "openai": "^6.17.0"
+  }
+}
