@@ -1,0 +1,880 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>مواعيدي</title>
+<meta name="description" content="نظّم مواعيدك بكلامك العادي. كل شيء محفوظ على جوالك فقط.">
+<meta name="theme-color" content="#0e6b74" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d1719" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="مواعيدي">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<style>
+/* Layout: one phone-width column. Date header + smart input, week/month strip, then the chosen day's agenda. */
+:root {
+  --bg: #f3f6f6;
+  --surface: #ffffff;
+  --surface-2: #e8eeee;
+  --ink: #12282c;
+  --muted: #5b7075;
+  --line: #d5dfdf;
+  --accent: #0e6b74;
+  --accent-ink: #ffffff;
+  --accent-soft: #d8ecec;
+  --now: #c97412;
+  --danger: #c2413b;
+  --c-work: #2f6fd0;
+  --c-health: #1d9a6c;
+  --c-family: #d0602f;
+  --c-personal: #8a5bd0;
+  --c-study: #b8860b;
+  --c-other: #6b7f84;
+  --font: -apple-system, "SF Arabic", "Geeza Pro", "Segoe UI", Tahoma, system-ui, sans-serif;
+  --radius: 14px;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0d1719; --surface: #142225; --surface-2: #1b2d31; --ink: #e3eeef; --muted: #93a8ac;
+    --line: #26393d; --accent: #4fb5bd; --accent-ink: #062226; --accent-soft: #173b3f; --now: #f0a54a;
+    --danger: #ef7a73; --c-work: #6d9eea; --c-health: #4cc395; --c-family: #ec8b5f; --c-personal: #b28ef0;
+    --c-study: #dcb44a; --c-other: #93a8ac; color-scheme: dark;
+  }
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; background: var(--bg); color: var(--ink); }
+body {
+  font-family: var(--font); font-size: 16px; line-height: 1.55;
+  padding-top: max(12px, env(safe-area-inset-top, 0px));
+  padding-bottom: calc(100px + env(safe-area-inset-bottom, 0px));
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.wrap { max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+[hidden] { display: none !important; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.num { font-variant-numeric: tabular-nums; }
+
+.top { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; padding-top: 4px; }
+.top h1 { font-size: 30px; line-height: 1.15; margin: 0; font-weight: 800; letter-spacing: -0.01em; }
+.dates { color: var(--muted); font-size: 13px; }
+.dates b { color: var(--ink); font-weight: 600; }
+.top-actions { display: flex; gap: 8px; }
+.pill { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 6px 14px; font-size: 14px; }
+.iconbtn { width: 38px; height: 38px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); display: grid; place-items: center; font-size: 18px; }
+
+.install { background: var(--accent-soft); border-radius: var(--radius); padding: 12px 14px; font-size: 14px; display: flex; gap: 10px; align-items: flex-start; }
+.install b { display: block; }
+.install button { margin-inline-start: auto; border: 0; background: transparent; color: var(--muted); font-size: 18px; line-height: 1; }
+
+.ask { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+.ask-row { display: flex; gap: 8px; align-items: flex-end; }
+.ask textarea { flex: 1; min-width: 0; border: 0; background: transparent; resize: none; min-height: 46px; max-height: 120px; padding: 10px 6px; outline: none; font-size: 16px; }
+.ask textarea::placeholder { color: var(--muted); }
+.hint { font-size: 12px; color: var(--muted); padding-inline: 6px; }
+.btn { border: 0; border-radius: 12px; padding: 11px 16px; font-weight: 700; background: var(--accent); color: var(--accent-ink); white-space: nowrap; }
+.btn[disabled] { opacity: .5; }
+.btn.ghost { background: var(--surface-2); color: var(--ink); }
+.btn.danger { background: transparent; color: var(--danger); border: 1px solid var(--line); }
+.btn.small { padding: 7px 12px; font-size: 14px; }
+.chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.chips::-webkit-scrollbar { display: none; }
+.chip { flex: none; border: 1px solid var(--line); background: var(--bg); border-radius: 999px; padding: 5px 12px; font-size: 13px; color: var(--muted); }
+
+.preview { border: 1px solid var(--accent); background: var(--accent-soft); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.preview .p-title { font-weight: 700; font-size: 17px; }
+.preview .p-lines { display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
+.preview .warn { color: var(--danger); font-size: 13px; }
+.preview .row { display: flex; gap: 8px; flex-wrap: wrap; }
+
+.cal { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+.cal-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.cal-head h2 { font-size: 16px; margin: 0; font-weight: 700; }
+.seg { display: inline-flex; background: var(--surface-2); border-radius: 10px; padding: 3px; }
+.seg button { border: 0; background: transparent; border-radius: 8px; padding: 5px 14px; font-size: 14px; color: var(--muted); }
+.seg button[aria-pressed="true"] { background: var(--surface); color: var(--ink); font-weight: 700; box-shadow: 0 1px 2px rgba(0,0,0,.1); }
+.grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; }
+.dow { text-align: center; font-size: 11px; color: var(--muted); }
+.day { border: 0; background: transparent; border-radius: 10px; padding: 4px 0 6px; display: flex; flex-direction: column; align-items: center; gap: 3px; min-height: 48px; }
+.day .d { font-weight: 600; font-size: 15px; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; }
+.day.out .d { color: var(--muted); opacity: .45; }
+.day.today .d { color: var(--now); box-shadow: inset 0 0 0 2px var(--now); }
+.day[aria-selected="true"] .d { background: var(--accent); color: var(--accent-ink); box-shadow: none; }
+.dots { display: flex; gap: 2px; height: 6px; }
+.dots i { width: 5px; height: 5px; border-radius: 50%; display: block; }
+
+.agenda-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.agenda-head h2 { font-size: 19px; margin: 0; font-weight: 800; }
+.agenda-head span { color: var(--muted); font-size: 13px; }
+.list { display: flex; flex-direction: column; gap: 8px; }
+.appt { display: grid; grid-template-columns: 66px minmax(0, 1fr) auto; gap: 12px; align-items: start; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; text-align: start; width: 100%; }
+.appt .time { font-weight: 800; font-size: 15px; line-height: 1.25; }
+.appt .time small { display: block; font-weight: 400; color: var(--muted); font-size: 12px; }
+.appt .body { min-width: 0; display: flex; flex-direction: column; gap: 4px; border-inline-start: 3px solid var(--cat); padding-inline-start: 10px; }
+.appt .title { font-weight: 700; overflow-wrap: anywhere; }
+.appt .meta { display: flex; flex-wrap: wrap; gap: 4px 10px; color: var(--muted); font-size: 13px; }
+.appt.done .title { text-decoration: line-through; color: var(--muted); }
+.appt.past:not(.done) .time { color: var(--muted); }
+.appt.nowon { border-color: var(--now); }
+.tag { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; padding: 1px 8px; border-radius: 999px; background: var(--surface-2); color: var(--ink); }
+.tag.warn { background: transparent; color: var(--danger); border: 1px solid currentColor; }
+.check { width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--line); background: transparent; display: grid; place-items: center; color: var(--accent-ink); font-weight: 800; }
+.appt.done .check { background: var(--accent); border-color: var(--accent); }
+.empty { text-align: center; color: var(--muted); padding: 26px 14px; background: var(--surface); border: 1px dashed var(--line); border-radius: var(--radius); display: flex; flex-direction: column; gap: 10px; align-items: center; }
+.empty strong { color: var(--ink); font-size: 17px; }
+.upnext { display: flex; flex-direction: column; gap: 8px; }
+.upnext h3 { margin: 0; font-size: 14px; color: var(--muted); font-weight: 700; }
+.footer { font-size: 12px; color: var(--muted); text-align: center; }
+
+.fab { position: fixed; right: max(20px, env(safe-area-inset-right, 0px)); bottom: calc(22px + env(safe-area-inset-bottom, 0px)); width: 58px; height: 58px; border-radius: 18px; border: 0; background: var(--accent); color: var(--accent-ink); font-size: 30px; box-shadow: 0 6px 18px rgba(0,0,0,.2); display: grid; place-items: center; z-index: 20; }
+
+.scrim { position: fixed; inset: 0; background: rgba(5,20,22,.45); z-index: 40; display: flex; align-items: flex-end; justify-content: center; }
+.sheet { background: var(--surface); width: 100%; max-width: 560px; max-height: 92%; overflow-y: auto; -webkit-overflow-scrolling: touch; border-radius: 20px 20px 0 0; padding: 18px max(16px, env(safe-area-inset-right, 0px)) calc(18px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); display: flex; flex-direction: column; gap: 12px; }
+.sheet h2 { margin: 0; font-size: 20px; font-weight: 800; }
+.sheet p { margin: 0; color: var(--muted); font-size: 14px; }
+.field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.field label, .field .lbl { font-size: 13px; color: var(--muted); }
+.field input, .field select, .field textarea { border: 1px solid var(--line); background: var(--bg); border-radius: 10px; padding: 11px 12px; width: 100%; min-width: 0; font-size: 16px; -webkit-appearance: none; appearance: none; }
+.row2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.cats { display: flex; flex-wrap: wrap; gap: 6px; }
+.cats button { border: 1px solid var(--line); background: var(--bg); border-radius: 999px; padding: 5px 12px; font-size: 14px; display: inline-flex; align-items: center; gap: 6px; }
+.cats button i { width: 9px; height: 9px; border-radius: 50%; display: block; }
+.cats button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); font-weight: 700; }
+.conflict { color: var(--danger); font-size: 14px; }
+.actions { display: flex; gap: 8px; justify-content: space-between; flex-wrap: wrap; }
+.settings-list { display: flex; flex-direction: column; gap: 8px; }
+.settings-list .btn { text-align: start; }
+
+.toast { position: fixed; left: 50%; transform: translateX(-50%); top: calc(12px + env(safe-area-inset-top, 0px)); background: var(--ink); color: var(--bg); padding: 11px 16px; border-radius: 12px; font-size: 15px; z-index: 60; max-width: calc(100% - 32px); box-shadow: 0 8px 24px rgba(0,0,0,.25); }
+.toast.alarm { background: var(--now); color: #1d1204; font-weight: 700; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .sheet { animation: up .22s ease-out; }
+  @keyframes up { from { transform: translateY(24px); opacity: .6; } }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1>مواعيدي</h1>
+      <div class="dates" id="todayLine"></div>
+    </div>
+    <div class="top-actions">
+      <button class="pill" id="goToday" type="button">اليوم</button>
+      <button class="iconbtn" id="openSettings" type="button" aria-label="الإعدادات">⚙︎</button>
+    </div>
+  </header>
+
+  <div class="install" id="installTip" hidden>
+    <div>
+      <b>ثبّته على شاشتك مثل أي تطبيق</b>
+      اضغط زر المشاركة <span aria-hidden="true">⬆︎</span> في سفاري، ثم «إضافة إلى الشاشة الرئيسية».
+    </div>
+    <button type="button" id="closeInstall" aria-label="إخفاء">×</button>
+  </div>
+
+  <section class="ask" aria-label="إضافة سريعة">
+    <div class="ask-row">
+      <textarea id="askInput" rows="1" enterkeyhint="send" placeholder="اكتب موعدك… «موعد أسنان الخميس 4 العصر في عيادة النخبة»"></textarea>
+      <button class="btn" id="askBtn" type="button">أضف</button>
+    </div>
+    <div class="hint">🎙 تبغى تتكلم؟ اضغط المايك في كيبورد الآيفون واكتبها بصوتك</div>
+    <div class="chips" id="chips"></div>
+    <div class="preview" id="preview" hidden></div>
+  </section>
+
+  <section class="cal" aria-label="التقويم">
+    <div class="cal-head">
+      <button class="iconbtn" id="prev" type="button" aria-label="السابق">›</button>
+      <h2 id="calTitle"></h2>
+      <button class="iconbtn" id="next" type="button" aria-label="التالي">‹</button>
+    </div>
+    <div style="display:flex;justify-content:center">
+      <div class="seg" role="group" aria-label="طريقة العرض">
+        <button type="button" id="vWeek" aria-pressed="true">أسبوع</button>
+        <button type="button" id="vMonth" aria-pressed="false">شهر</button>
+      </div>
+    </div>
+    <div class="grid" id="dowRow"></div>
+    <div class="grid" id="days"></div>
+  </section>
+
+  <section aria-label="مواعيد اليوم المختار" style="display:flex;flex-direction:column;gap:10px">
+    <div class="agenda-head">
+      <h2 id="agendaTitle"></h2>
+      <span id="agendaCount" class="num"></span>
+    </div>
+    <div class="list" id="agenda"></div>
+  </section>
+
+  <section class="upnext" id="upnextWrap" hidden>
+    <h3>القادم</h3>
+    <div class="list" id="upnext"></div>
+  </section>
+
+  <p class="footer">🔒 مواعيدك محفوظة على هذا الجوال فقط، ومحد غيرك يشوفها.</p>
+</div>
+
+<button class="fab" id="fab" type="button" aria-label="موعد جديد">+</button>
+
+<!-- Add / edit -->
+<div class="scrim" id="scrim" hidden>
+  <form class="sheet" id="form" novalidate>
+    <h2 id="formTitle">موعد جديد</h2>
+    <div class="field">
+      <label for="fTitle">عنوان الموعد</label>
+      <input id="fTitle" required placeholder="مثال: مراجعة طبيب الأسنان" autocomplete="off">
+    </div>
+    <div class="row2">
+      <div class="field"><label for="fDate">التاريخ</label><input id="fDate" type="date" required></div>
+      <div class="field"><label for="fTime">الوقت</label><input id="fTime" type="time"></div>
+    </div>
+    <div class="row2">
+      <div class="field">
+        <label for="fDur">المدة</label>
+        <select id="fDur">
+          <option value="15">15 دقيقة</option><option value="30">30 دقيقة</option><option value="45">45 دقيقة</option>
+          <option value="60" selected>ساعة</option><option value="90">ساعة ونص</option><option value="120">ساعتين</option><option value="180">3 ساعات</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="fRemind">التذكير</label>
+        <select id="fRemind">
+          <option value="0">بدون</option><option value="10">قبل 10 دقائق</option><option value="30" selected>قبل 30 دقيقة</option>
+          <option value="60">قبل ساعة</option><option value="180">قبل 3 ساعات</option><option value="1440">قبل يوم</option>
+        </select>
+      </div>
+    </div>
+    <div class="row2">
+      <div class="field"><label for="fPlace">المكان</label><input id="fPlace" placeholder="اختياري" autocomplete="off"></div>
+      <div class="field">
+        <label for="fRepeat">التكرار</label>
+        <select id="fRepeat">
+          <option value="">لا يتكرر</option><option value="daily">يومياً</option><option value="weekly">أسبوعياً</option><option value="monthly">شهرياً</option>
+        </select>
+      </div>
+    </div>
+    <div class="field">
+      <span class="lbl">التصنيف</span>
+      <div class="cats" id="fCats"></div>
+    </div>
+    <div class="field"><label for="fNotes">ملاحظات</label><textarea id="fNotes" rows="2"></textarea></div>
+    <p class="conflict" id="fConflict" hidden></p>
+    <div class="actions">
+      <div style="display:flex;gap:8px">
+        <button class="btn" type="submit">حفظ</button>
+        <button class="btn ghost" type="button" id="fCancel">إلغاء</button>
+      </div>
+      <button class="btn ghost" type="button" id="fCalendar" hidden>📲 أضف لتقويم الجوال</button>
+    </div>
+    <button class="btn danger" type="button" id="fDelete" hidden>حذف الموعد</button>
+  </form>
+</div>
+
+<!-- Settings -->
+<div class="scrim" id="settings" hidden>
+  <div class="sheet">
+    <h2>الإعدادات</h2>
+    <div class="settings-list">
+      <p>التنبيه داخل التطبيق يشتغل وهو مفتوح. عشان يوصلك التنبيه والتطبيق مقفل، أضف مواعيدك لتقويم الآيفون، وهو يذكّرك بنفس وقت التذكير اللي اخترته.</p>
+      <button class="btn ghost" type="button" id="calAll">📲 أضف كل المواعيد القادمة لتقويم الجوال</button>
+      <button class="btn ghost" type="button" id="notifyBtn">🔔 تفعيل التنبيهات داخل التطبيق</button>
+      <p style="margin-top:8px">المواعيد محفوظة على هذا الجوال فقط. خذ نسخة احتياطية قبل ما تحذف التطبيق أو تغيّر جوالك.</p>
+      <button class="btn ghost" type="button" id="backup">💾 حفظ نسخة احتياطية</button>
+      <button class="btn ghost" type="button" id="restoreBtn">📂 استرجاع نسخة احتياطية</button>
+      <input type="file" id="restoreFile" accept="application/json,.json" hidden>
+    </div>
+    <button class="btn" type="button" id="closeSettings">تم</button>
+  </div>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+
+<script src="parse.js"></script>
+<script>
+(() => {
+  "use strict";
+  const { parseAppointment } = window.MawaeedParse;
+
+  // ---------- constants ----------
+  const CATS = {
+    work:     { label: "عمل",   color: "var(--c-work)",     words: /اجتماع|دوام|عمل|شغل|مدير|عميل|مقابل[ةه]|مكتب|شرك[ةه]/ },
+    health:   { label: "صحة",   color: "var(--c-health)",   words: /طبيب|دكتور|اسنان|أسنان|مستشفى|عياد[ةه]|مستوصف|تحليل|علاج|دواء|مراجع[ةه]|صيدلي[ةه]|تمرين|نادي|رياض[ةه]/ },
+    family:   { label: "عائلة", color: "var(--c-family)",   words: /أهل|اهل|امي|أمي|ابوي|أبوي|اخوي|أخوي|اختي|أختي|زوج|عيال|ولدي|بنتي|عشاء عائلي|زيار[ةه]|زواج|عرس|عزيم[ةه]/ },
+    personal: { label: "شخصي",  color: "var(--c-personal)", words: /حلاق|سفر|طيار[ةه]|رحل[ةه]|تسوق|سياره|سيار[ةه]|ورشه|ورش[ةه]|فاتور[ةه]|بنك|جواز|هوي[ةه]/ },
+    study:    { label: "دراسة", color: "var(--c-study)",    words: /اختبار|امتحان|محاضر[ةه]|دراس[ةه]|جامع[ةه]|مدرس[ةه]|كلي[ةه]|واجب|بحث|كورس|دور[ةه]/ },
+    other:    { label: "أخرى",  color: "var(--c-other)" },
+  };
+  const REPEAT_LABEL = { daily: "يومياً", weekly: "أسبوعياً", monthly: "شهرياً" };
+  const DOW = ["أحد", "إثنين", "ثلاثاء", "أربعاء", "خميس", "جمعة", "سبت"];
+  const STORE_KEY = "mawaeedi.v1";
+  const SUGGESTIONS = [
+    "اجتماع بكرة 10 الصبح لمدة ساعة",
+    "موعد أسنان الخميس 4 العصر",
+    "تمرين كل أحد 6 المغرب",
+    "دفع الفاتورة يوم 28 الساعة 8 الليل",
+    "ذكرني أشرب الدواء بعد ساعتين",
+  ];
+
+  // ---------- helpers ----------
+  const $ = (id) => document.getElementById(id);
+  const pad = (n) => String(n).padStart(2, "0");
+  const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const parseYmd = (s) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
+  const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+  const addMonths = (d, n) => { const x = new Date(d.getFullYear(), d.getMonth() + n, 1); return x; };
+  const startOfWeek = (d) => addDays(d, -d.getDay());
+  const sameDay = (a, b) => ymd(a) === ymd(b);
+  const fmt = (d, o) => new Intl.DateTimeFormat("ar-SA-u-ca-gregory-nu-latn", o).format(d);
+  const hijri = (d, o) => { try { return new Intl.DateTimeFormat("ar-SA-u-ca-islamic-umalqura-nu-latn", o).format(d); } catch { return ""; } };
+  const minutesOf = (t) => { if (!t) return null; const [h, m] = t.split(":").map(Number); return h * 60 + m; };
+  const timeLabel = (t) => {
+    if (!t) return "طوال اليوم";
+    const [h, m] = t.split(":").map(Number);
+    return `${((h + 11) % 12) + 1}:${pad(m)} ${h < 12 ? "ص" : "م"}`;
+  };
+  const durLabel = (m) => (m % 60 === 0 ? (m === 60 ? "ساعة" : m === 120 ? "ساعتين" : `${m / 60} ساعات`) : m > 60 ? `${Math.floor(m / 60)} س و${m % 60} د` : `${m} دقيقة`);
+  const remindLabel = (m) => (!m ? "بدون تذكير" : m >= 1440 ? "قبلها بيوم" : m >= 60 ? (m === 60 ? "قبلها بساعة" : `قبلها بـ ${m / 60} ساعات`) : `قبلها بـ ${m} دقيقة`);
+  const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+  const guessCategory = (text) => Object.entries(CATS).find(([, c]) => c.words && c.words.test(text))?.[0] || "other";
+  const isStandalone = () => window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+
+  let toastTimer;
+  function toast(msg, alarm = false) {
+    const el = $("toast");
+    el.textContent = msg;
+    el.className = alarm ? "toast alarm" : "toast";
+    el.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { el.hidden = true; }, alarm ? 10000 : 2600);
+  }
+
+  // ---------- state & storage (this phone only) ----------
+  const state = { appts: [], selected: new Date(), view: "week", cursor: new Date(), editing: null, formCat: "other", pending: null };
+  function load() {
+    try { state.appts = JSON.parse(localStorage.getItem(STORE_KEY) || "[]"); } catch { state.appts = []; }
+    if (!Array.isArray(state.appts)) state.appts = [];
+  }
+  function save() {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(state.appts)); }
+    catch { toast("ما قدرت أحفظ، تأكد إن التصفح الخاص مقفل"); }
+  }
+  // Ask iOS to keep our storage even when space is low
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+
+  function put(a) {
+    const i = state.appts.findIndex((x) => x.id === a.id);
+    if (i >= 0) state.appts[i] = a; else state.appts.push(a);
+    save(); render();
+  }
+  function remove(id) { state.appts = state.appts.filter((x) => x.id !== id); save(); render(); }
+
+  // ---------- occurrences ----------
+  function occursOn(a, day) {
+    const ds = ymd(day);
+    if (ds < a.date) return false;
+    if (ds === a.date) return true;
+    const start = parseYmd(a.date);
+    if (a.repeat === "daily") return true;
+    if (a.repeat === "weekly") return day.getDay() === start.getDay();
+    if (a.repeat === "monthly") {
+      const last = new Date(day.getFullYear(), day.getMonth() + 1, 0).getDate();
+      return day.getDate() === Math.min(start.getDate(), last);
+    }
+    return false;
+  }
+  const apptsOn = (day) => state.appts.filter((a) => occursOn(a, day)).sort((x, y) => (minutesOf(x.time) ?? -1) - (minutesOf(y.time) ?? -1));
+  function startAt(a, day) { const d = new Date(day); const m = minutesOf(a.time); d.setHours(m == null ? 0 : Math.floor(m / 60), m == null ? 0 : m % 60, 0, 0); return d; }
+  function conflictsFor(c, dayStr, ignoreId) {
+    if (!c.time || !dayStr) return [];
+    const s = minutesOf(c.time), e = s + Number(c.duration || 60);
+    return apptsOn(parseYmd(dayStr)).filter((o) => {
+      if (o.id === ignoreId || !o.time) return false;
+      const os = minutesOf(o.time), oe = os + Number(o.duration || 60);
+      return s < oe && os < e;
+    });
+  }
+
+  // ---------- render ----------
+  function renderHeader() {
+    const now = new Date();
+    const line = $("todayLine");
+    line.textContent = "";
+    const b = document.createElement("b");
+    b.textContent = fmt(now, { weekday: "long", day: "numeric", month: "long" });
+    line.append(b);
+    const h = hijri(now, { day: "numeric", month: "long", year: "numeric" });
+    if (h) { const hs = document.createElement("span"); hs.style.whiteSpace = "nowrap"; hs.textContent = " · " + h; line.append(hs); }
+  }
+
+  function renderCalendar() {
+    const dow = $("dowRow");
+    if (!dow.childElementCount) DOW.forEach((n) => { const s = document.createElement("div"); s.className = "dow"; s.textContent = n; dow.append(s); });
+    $("vWeek").setAttribute("aria-pressed", state.view === "week");
+    $("vMonth").setAttribute("aria-pressed", state.view === "month");
+
+    const c = state.cursor;
+    let first, count;
+    if (state.view === "week") {
+      first = startOfWeek(c); count = 7;
+      const last = addDays(first, 6);
+      $("calTitle").textContent = first.getMonth() === last.getMonth()
+        ? fmt(first, { month: "long", year: "numeric" })
+        : `${fmt(first, { month: "short" })} – ${fmt(last, { month: "short", year: "numeric" })}`;
+    } else {
+      const ms = new Date(c.getFullYear(), c.getMonth(), 1);
+      const me = new Date(c.getFullYear(), c.getMonth() + 1, 0);
+      first = startOfWeek(ms);
+      count = Math.ceil((Math.round((me - first) / 864e5) + 1) / 7) * 7;
+      $("calTitle").textContent = fmt(ms, { month: "long", year: "numeric" });
+    }
+
+    const wrap = $("days");
+    wrap.textContent = "";
+    const today = new Date();
+    for (let i = 0; i < count; i++) {
+      const d = addDays(first, i);
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "day";
+      if (state.view === "month" && d.getMonth() !== c.getMonth()) btn.classList.add("out");
+      if (sameDay(d, today)) btn.classList.add("today");
+      btn.setAttribute("aria-selected", sameDay(d, state.selected));
+      btn.setAttribute("aria-label", fmt(d, { weekday: "long", day: "numeric", month: "long" }));
+      const num = document.createElement("span"); num.className = "d num"; num.textContent = d.getDate();
+      const dots = document.createElement("span"); dots.className = "dots";
+      apptsOn(d).slice(0, 3).forEach((a) => { const i2 = document.createElement("i"); i2.style.background = (CATS[a.category] || CATS.other).color; dots.append(i2); });
+      btn.append(num, dots);
+      btn.addEventListener("click", () => { state.selected = d; render(); });
+      wrap.append(btn);
+    }
+  }
+
+  function card(a, day, showDate) {
+    const ds = ymd(day);
+    const done = !!(a.done && a.done[ds]);
+    const start = startAt(a, day);
+    const end = new Date(start.getTime() + Number(a.duration || 60) * 6e4);
+    const now = new Date();
+    const el = document.createElement("div");
+    el.className = "appt";
+    el.setAttribute("role", "button");
+    el.tabIndex = 0;
+    if (done) el.classList.add("done");
+    if (a.time && end < now) el.classList.add("past");
+    if (a.time && start <= now && now < end) el.classList.add("nowon");
+    el.style.setProperty("--cat", (CATS[a.category] || CATS.other).color);
+
+    const time = document.createElement("div");
+    time.className = "time num";
+    time.textContent = showDate ? fmt(day, { weekday: "short", day: "numeric" }) : timeLabel(a.time);
+    if (showDate || a.time) {
+      const sm = document.createElement("small");
+      sm.textContent = showDate ? timeLabel(a.time) : durLabel(Number(a.duration || 60));
+      time.append(sm);
+    }
+    const body = document.createElement("div");
+    body.className = "body";
+    const t = document.createElement("div"); t.className = "title"; t.textContent = a.title;
+    body.append(t);
+    const meta = document.createElement("div"); meta.className = "meta";
+    const tag = (txt, cls) => { const s = document.createElement("span"); s.className = "tag" + (cls ? " " + cls : ""); s.textContent = txt; meta.append(s); };
+    if (a.place) { const s = document.createElement("span"); s.textContent = "📍 " + a.place; meta.append(s); }
+    tag((CATS[a.category] || CATS.other).label);
+    if (a.repeat) tag("↻ " + REPEAT_LABEL[a.repeat]);
+    if (Number(a.remind) > 0) tag("🔔 " + remindLabel(Number(a.remind)));
+    if (a.time && !done && conflictsFor(a, ds, a.id).length) tag("تعارض", "warn");
+    body.append(meta);
+
+    const chk = document.createElement("button");
+    chk.type = "button"; chk.className = "check";
+    chk.setAttribute("aria-label", done ? "إلغاء الإنجاز" : "تم");
+    chk.textContent = done ? "✓" : "";
+    chk.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const copy = JSON.parse(JSON.stringify(a));
+      copy.done = copy.done || {};
+      if (done) delete copy.done[ds]; else copy.done[ds] = true;
+      put(copy);
+    });
+    el.append(time, body, chk);
+    const open = () => openForm(a);
+    el.addEventListener("click", open);
+    el.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } });
+    return el;
+  }
+
+  function renderAgenda() {
+    const day = state.selected, today = new Date();
+    const rel = sameDay(day, today) ? "اليوم" : sameDay(day, addDays(today, 1)) ? "بكرة" : sameDay(day, addDays(today, -1)) ? "أمس" : "";
+    $("agendaTitle").textContent = (rel ? rel + " · " : "") + fmt(day, { weekday: "long", day: "numeric", month: "long" });
+    const list = apptsOn(day);
+    $("agendaCount").textContent = list.length ? `${list.length} ${list.length === 1 ? "موعد" : list.length === 2 ? "موعدين" : list.length <= 10 ? "مواعيد" : "موعد"}` : "";
+    const wrap = $("agenda");
+    wrap.textContent = "";
+    if (!list.length) {
+      const e = document.createElement("div");
+      e.className = "empty";
+      const s = document.createElement("strong");
+      s.textContent = state.appts.length ? "يومك فاضي ✨" : "ما عندك مواعيد للحين";
+      const p = document.createElement("span");
+      p.textContent = "اكتب موعدك بكلامك في الخانة فوق، أو اضغط +";
+      e.append(s, p);
+      if (!state.appts.length) {
+        const b = document.createElement("button");
+        b.type = "button"; b.className = "btn ghost small"; b.textContent = "جرّب بمواعيد تجريبية";
+        b.addEventListener("click", addSamples);
+        e.append(b);
+      }
+      wrap.append(e);
+      return;
+    }
+    list.forEach((a) => wrap.append(card(a, day)));
+  }
+
+  function renderUpNext() {
+    const out = [];
+    for (let i = 1; i <= 30 && out.length < 5; i++) {
+      const d = addDays(state.selected, i);
+      for (const a of apptsOn(d)) if (out.length < 5 && !out.some(([x]) => x.id === a.id)) out.push([a, d]); // a repeating item shows once
+    }
+    $("upnextWrap").hidden = !out.length;
+    const w = $("upnext"); w.textContent = "";
+    out.forEach(([a, d]) => w.append(card(a, d, true)));
+  }
+
+  function render() { renderHeader(); renderCalendar(); renderAgenda(); renderUpNext(); }
+
+  // ---------- form ----------
+  function buildCats() {
+    const box = $("fCats"); box.textContent = "";
+    Object.entries(CATS).forEach(([k, c]) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.setAttribute("aria-pressed", state.formCat === k);
+      const dot = document.createElement("i"); dot.style.background = c.color;
+      b.append(dot, document.createTextNode(c.label));
+      b.addEventListener("click", () => { state.formCat = k; buildCats(); });
+      box.append(b);
+    });
+  }
+  function openForm(appt, prefill) {
+    state.editing = appt || null;
+    const a = appt || prefill || {};
+    $("formTitle").textContent = appt ? "تعديل الموعد" : "موعد جديد";
+    $("fTitle").value = a.title || "";
+    $("fDate").value = a.date || ymd(state.selected);
+    $("fTime").value = a.time ?? (appt ? "" : "09:00");
+    $("fDur").value = String(a.duration || 60);
+    $("fRemind").value = String(a.remind ?? 30);
+    $("fPlace").value = a.place || "";
+    $("fRepeat").value = a.repeat || "";
+    $("fNotes").value = a.notes || "";
+    state.formCat = a.category || guessCategory(a.title || "");
+    buildCats();
+    $("fDelete").hidden = !appt;
+    $("fCalendar").hidden = !appt;
+    checkConflict();
+    $("scrim").hidden = false;
+  }
+  function closeForm() { $("scrim").hidden = true; state.editing = null; }
+  function readForm() {
+    return {
+      title: $("fTitle").value.trim(), date: $("fDate").value, time: $("fTime").value || "",
+      duration: Number($("fDur").value), remind: Number($("fRemind").value), place: $("fPlace").value.trim(),
+      repeat: $("fRepeat").value, category: state.formCat, notes: $("fNotes").value.trim(),
+    };
+  }
+  function checkConflict() {
+    const f = readForm();
+    const c = conflictsFor(f, f.date, state.editing && state.editing.id);
+    $("fConflict").hidden = !c.length;
+    if (c.length) $("fConflict").textContent = "⚠️ يتعارض مع: " + c.map((o) => `${o.title} (${timeLabel(o.time)})`).join("، ");
+  }
+  ["fDate", "fTime", "fDur"].forEach((id) => $(id).addEventListener("change", checkConflict));
+
+  $("form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const f = readForm();
+    if (!f.title) { toast("اكتب عنوان الموعد"); $("fTitle").focus(); return; }
+    if (!f.date) { toast("اختر التاريخ"); return; }
+    const old = state.editing;
+    const a = old ? { ...JSON.parse(JSON.stringify(old)), ...f } : { id: uid(), ...f, done: {}, notified: {}, created: Date.now() };
+    if (old && (old.date !== f.date || old.time !== f.time || old.remind !== f.remind)) a.notified = {};
+    put(a);
+    state.selected = parseYmd(f.date); state.cursor = new Date(state.selected);
+    closeForm(); render();
+    toast(old ? "حُفظ التعديل" : "أُضيف الموعد ✓");
+  });
+  $("fCancel").addEventListener("click", closeForm);
+  $("scrim").addEventListener("click", (e) => { if (e.target === $("scrim")) closeForm(); });
+  $("fCalendar").addEventListener("click", () => { if (state.editing) exportIcs([state.editing], state.editing.title); });
+
+  let delArmed = false, delTimer;
+  $("fDelete").addEventListener("click", () => {
+    const btn = $("fDelete");
+    if (!delArmed) {
+      delArmed = true; btn.textContent = "اضغط مرة ثانية للتأكيد";
+      clearTimeout(delTimer); delTimer = setTimeout(() => { delArmed = false; btn.textContent = "حذف الموعد"; }, 3000);
+      return;
+    }
+    delArmed = false; btn.textContent = "حذف الموعد";
+    if (state.editing) { remove(state.editing.id); toast("حُذف الموعد"); }
+    closeForm();
+  });
+
+  // ---------- navigation ----------
+  $("prev").addEventListener("click", () => { state.cursor = state.view === "week" ? addDays(state.cursor, -7) : addMonths(state.cursor, -1); renderCalendar(); });
+  $("next").addEventListener("click", () => { state.cursor = state.view === "week" ? addDays(state.cursor, 7) : addMonths(state.cursor, 1); renderCalendar(); });
+  $("vWeek").addEventListener("click", () => { state.view = "week"; state.cursor = new Date(state.selected); renderCalendar(); });
+  $("vMonth").addEventListener("click", () => { state.view = "month"; state.cursor = new Date(state.selected); renderCalendar(); });
+  $("goToday").addEventListener("click", () => { state.selected = new Date(); state.cursor = new Date(); render(); });
+  $("fab").addEventListener("click", () => openForm(null));
+
+  // ---------- smart add ----------
+  SUGGESTIONS.forEach((s) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "chip"; b.textContent = s;
+    b.addEventListener("click", () => { $("askInput").value = s; understand(); });
+    $("chips").append(b);
+  });
+  const askInput = $("askInput");
+  askInput.addEventListener("input", () => { askInput.style.height = "auto"; askInput.style.height = Math.min(askInput.scrollHeight, 120) + "px"; });
+  askInput.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); understand(); } });
+  $("askBtn").addEventListener("click", understand);
+
+  function understand() {
+    const text = askInput.value.trim();
+    if (!text) { askInput.focus(); return; }
+
+    // "متى موعد الأسنان؟" finds the next matching appointment
+    if (/^متى\s/.test(text)) {
+      const words = text.replace(/^متى\s+/, "").replace(/[؟?]/g, "").split(/\s+/).filter((w) => w.length > 2 && !/^(?:موعد|عندي|الموعد)$/.test(w));
+      for (let i = 0; i < 400; i++) {
+        const d = addDays(new Date(), i);
+        const hit = apptsOn(d).find((a) => words.some((w) => a.title.includes(w) || w.includes(a.title)));
+        if (hit) {
+          state.selected = d; state.cursor = new Date(d); askInput.value = ""; hidePreview(); render();
+          toast(`${hit.title}: ${fmt(d, { weekday: "long", day: "numeric", month: "long" })} ${timeLabel(hit.time)}`);
+          return;
+        }
+      }
+      toast("ما لقيت موعد بهذا الاسم");
+      return;
+    }
+    // "وش عندي بكرة؟" jumps to that day
+    if (/[؟?]\s*$/.test(text) || /^(?:وش|ايش|إيش|شو|ماذا)\s/.test(text)) {
+      const q = parseAppointment(text, new Date());
+      const day = q.date ? parseYmd(q.date) : new Date();
+      state.selected = day; state.cursor = new Date(day);
+      askInput.value = ""; hidePreview(); render();
+      const n = apptsOn(day).length;
+      toast(n ? `عندك ${n} ${n === 1 ? "موعد" : n === 2 ? "موعدين" : "مواعيد"} ${sameDay(day, new Date()) ? "اليوم" : "يوم " + fmt(day, { weekday: "long" })}` : "ما عندك شي في هذا اليوم ✨");
+      $("agendaTitle").scrollIntoView({ behavior: "smooth", block: "start" });
+      return;
+    }
+
+    const p = parseAppointment(text, new Date());
+    const appt = {
+      title: p.title, date: p.date || "", time: p.time, duration: p.duration, remind: p.remind,
+      place: p.place, repeat: p.repeat, notes: "", category: guessCategory(text),
+    };
+    if (!p.date) {
+      // Didn't catch a day: let them pick it in the form
+      askInput.value = ""; hidePreview();
+      openForm(null, { ...appt, date: ymd(state.selected) });
+      toast("ما عرفت اليوم، اختره من التاريخ");
+      return;
+    }
+    state.pending = appt;
+    showPreview(appt);
+  }
+
+  function hidePreview() { $("preview").hidden = true; state.pending = null; }
+  function showPreview(a) {
+    const box = $("preview");
+    box.textContent = "";
+    const title = document.createElement("div"); title.className = "p-title"; title.textContent = a.title;
+    const lines = document.createElement("div"); lines.className = "p-lines";
+    const d = parseYmd(a.date);
+    const today = new Date();
+    const rel = sameDay(d, today) ? "اليوم · " : sameDay(d, addDays(today, 1)) ? "بكرة · " : "";
+    const add = (t) => { const s = document.createElement("span"); s.textContent = t; lines.append(s); };
+    add(`🗓 ${rel}${fmt(d, { weekday: "long", day: "numeric", month: "long" })}`);
+    add(`🕓 ${timeLabel(a.time)}${a.time ? ` · ${durLabel(a.duration)}` : ""}`);
+    if (a.place) add("📍 " + a.place);
+    if (a.repeat) add("↻ " + REPEAT_LABEL[a.repeat]);
+    add("🔔 " + remindLabel(a.remind));
+    box.append(title, lines);
+    const c = conflictsFor(a, a.date);
+    if (c.length) { const w = document.createElement("div"); w.className = "warn"; w.textContent = "⚠️ يتعارض مع: " + c.map((o) => o.title).join("، "); box.append(w); }
+    const row = document.createElement("div"); row.className = "row";
+    const ok = document.createElement("button"); ok.type = "button"; ok.className = "btn small"; ok.textContent = "✓ حفظ";
+    const edit = document.createElement("button"); edit.type = "button"; edit.className = "btn ghost small"; edit.textContent = "تعديل";
+    const cancel = document.createElement("button"); cancel.type = "button"; cancel.className = "btn ghost small"; cancel.textContent = "إلغاء";
+    ok.addEventListener("click", () => {
+      const appt = { id: uid(), ...state.pending, done: {}, notified: {}, created: Date.now() };
+      put(appt);
+      state.selected = parseYmd(appt.date); state.cursor = new Date(state.selected);
+      askInput.value = ""; askInput.style.height = ""; hidePreview(); render();
+      toast("أُضيف الموعد ✓");
+    });
+    edit.addEventListener("click", () => { const a2 = state.pending; askInput.value = ""; hidePreview(); openForm(null, a2); });
+    cancel.addEventListener("click", hidePreview);
+    row.append(ok, edit, cancel);
+    box.append(row);
+    box.hidden = false;
+  }
+
+  // ---------- iPhone Calendar export (.ics): the phone itself reminds you, even when this app is closed ----------
+  function icsEscape(s) { return String(s || "").replace(/\\/g, "\\\\").replace(/\n/g, "\\n").replace(/[,;]/g, (c) => "\\" + c); }
+  function icsDate(d, withTime) { return withTime ? `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}T${pad(d.getHours())}${pad(d.getMinutes())}00` : `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}`; }
+  function buildIcs(list) {
+    const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d+/, "");
+    const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Mawaeedi//AR", "CALSCALE:GREGORIAN", "METHOD:PUBLISH"];
+    for (const a of list) {
+      const day = parseYmd(a.date);
+      lines.push("BEGIN:VEVENT", `UID:${a.id}@mawaeedi`, `DTSTAMP:${stamp}`, `SUMMARY:${icsEscape(a.title)}`);
+      if (a.time) {
+        const s = startAt(a, day);
+        lines.push(`DTSTART:${icsDate(s, true)}`, `DTEND:${icsDate(new Date(s.getTime() + Number(a.duration || 60) * 6e4), true)}`);
+      } else {
+        lines.push(`DTSTART;VALUE=DATE:${icsDate(day)}`, `DTEND;VALUE=DATE:${icsDate(addDays(day, 1))}`);
+      }
+      if (a.repeat) lines.push(`RRULE:FREQ=${{ daily: "DAILY", weekly: "WEEKLY", monthly: "MONTHLY" }[a.repeat]}`);
+      if (a.place) lines.push(`LOCATION:${icsEscape(a.place)}`);
+      if (a.notes) lines.push(`DESCRIPTION:${icsEscape(a.notes)}`);
+      if (Number(a.remind) > 0) lines.push("BEGIN:VALARM", "ACTION:DISPLAY", `DESCRIPTION:${icsEscape(a.title)}`, `TRIGGER:-PT${Number(a.remind)}M`, "END:VALARM");
+      lines.push("END:VEVENT");
+    }
+    lines.push("END:VCALENDAR");
+    return lines.join("\r\n");
+  }
+  function exportIcs(list, name) {
+    if (!list.length) { toast("ما فيه مواعيد قادمة"); return; }
+    const blob = new Blob([buildIcs(list)], { type: "text/calendar;charset=utf-8" });
+    const file = new File([blob], "mawaeedi.ics", { type: "text/calendar" });
+    // iPhone: the share sheet offers "Calendar"; otherwise open the file directly
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      navigator.share({ files: [file], title: name || "مواعيدي" }).catch(() => openIcs(blob));
+    } else openIcs(blob);
+  }
+  function openIcs(blob) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = "mawaeedi.ics";
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  }
+
+  // ---------- settings ----------
+  $("openSettings").addEventListener("click", () => { $("settings").hidden = false; updateNotifyBtn(); });
+  $("closeSettings").addEventListener("click", () => { $("settings").hidden = true; });
+  $("settings").addEventListener("click", (e) => { if (e.target === $("settings")) $("settings").hidden = true; });
+  $("calAll").addEventListener("click", () => {
+    const today = ymd(new Date());
+    exportIcs(state.appts.filter((a) => a.repeat || a.date >= today), "كل مواعيدي");
+  });
+  function updateNotifyBtn() {
+    const b = $("notifyBtn");
+    if (!("Notification" in window)) { b.hidden = true; return; }
+    b.hidden = false;
+    b.textContent = Notification.permission === "granted" ? "🔔 التنبيهات مفعّلة" : "🔔 تفعيل التنبيهات داخل التطبيق";
+    b.disabled = Notification.permission !== "default";
+  }
+  $("notifyBtn").addEventListener("click", async () => {
+    try { await Notification.requestPermission(); } catch {}
+    updateNotifyBtn();
+  });
+  $("backup").addEventListener("click", () => {
+    const blob = new Blob([JSON.stringify({ app: "mawaeedi", version: 1, saved: new Date().toISOString(), appointments: state.appts }, null, 1)], { type: "application/json" });
+    const file = new File([blob], `mawaeedi-${ymd(new Date())}.json`, { type: "application/json" });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) navigator.share({ files: [file] }).catch(() => {});
+    else { const u = URL.createObjectURL(blob); const a = document.createElement("a"); a.href = u; a.download = file.name; a.click(); setTimeout(() => URL.revokeObjectURL(u), 60000); }
+  });
+  $("restoreBtn").addEventListener("click", () => $("restoreFile").click());
+  $("restoreFile").addEventListener("change", async (e) => {
+    const f = e.target.files && e.target.files[0];
+    if (!f) return;
+    try {
+      const data = JSON.parse(await f.text());
+      const list = Array.isArray(data) ? data : data.appointments;
+      if (!Array.isArray(list)) throw new Error();
+      const byId = new Map(state.appts.map((a) => [a.id, a]));
+      let n = 0;
+      for (const a of list) if (a && a.id && a.title && /^\d{4}-\d{2}-\d{2}$/.test(a.date)) { byId.set(a.id, a); n++; }
+      state.appts = [...byId.values()]; save(); render();
+      toast(`استرجعت ${n} موعد`);
+      $("settings").hidden = true;
+    } catch { toast("الملف غير صالح"); }
+    e.target.value = "";
+  });
+
+  // ---------- samples ----------
+  function addSamples() {
+    const t = new Date();
+    const d = (n) => ymd(addDays(t, n));
+    [
+      { title: "اجتماع الفريق (مثال)", date: d(0), time: "10:00", duration: 60, category: "work", place: "قاعة 3", repeat: "weekly", remind: 30 },
+      { title: "موعد أسنان (مثال)", date: d(1), time: "16:30", duration: 45, category: "health", place: "عيادة النخبة", remind: 60 },
+      { title: "عشاء عائلي (مثال)", date: d(2), time: "20:00", duration: 120, category: "family", remind: 180 },
+      { title: "تمرين (مثال)", date: d(0), time: "18:00", duration: 60, category: "health", repeat: "daily", remind: 10 },
+    ].forEach((s) => put({ id: uid(), place: "", notes: "", repeat: "", ...s, done: {}, notified: {}, created: Date.now() }));
+    toast("أُضيفت مواعيد تجريبية، اضغط على أي موعد لحذفه");
+  }
+
+  // ---------- reminders while the app is open ----------
+  function notify(title, body) {
+    if (!("Notification" in window) || Notification.permission !== "granted") return;
+    navigator.serviceWorker?.ready.then((r) => r.showNotification(title, { body, icon: "icons/icon-192.png", lang: "ar", dir: "rtl" })).catch(() => {});
+  }
+  function checkReminders() {
+    const now = Date.now(), today = new Date();
+    for (const day of [today, addDays(today, 1)]) {
+      for (const a of apptsOn(day)) {
+        const r = Number(a.remind), ds = ymd(day);
+        if (!r || !a.time || (a.notified && a.notified[ds]) || (a.done && a.done[ds])) continue;
+        const start = startAt(a, day).getTime();
+        if (now >= start - r * 6e4 && now < start + 5 * 6e4) {
+          const mins = Math.max(0, Math.round((start - now) / 6e4));
+          const when = mins ? (mins >= 60 ? `بعد ${Math.round(mins / 60)} ساعة` : `بعد ${mins} دقيقة`) : "الحين";
+          toast(`🔔 ${a.title} ${when}`, true);
+          notify("🔔 " + a.title, `${when} · ${timeLabel(a.time)}${a.place ? " · " + a.place : ""}`);
+          const copy = JSON.parse(JSON.stringify(a));
+          copy.notified = copy.notified || {}; copy.notified[ds] = true;
+          put(copy);
+          return;
+        }
+      }
+    }
+  }
+
+  // ---------- install tip (iPhone Safari, not yet on the home screen) ----------
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  let tipHidden = false;
+  try { tipHidden = localStorage.getItem("mawaeedi.tip") === "1"; } catch {}
+  if (ios && !isStandalone() && !tipHidden) $("installTip").hidden = false;
+  $("closeInstall").addEventListener("click", () => { $("installTip").hidden = true; try { localStorage.setItem("mawaeedi.tip", "1"); } catch {} });
+
+  // ---------- start ----------
+  load();
+  render();
+  checkReminders();
+  setInterval(checkReminders, 30000);
+  setInterval(() => { renderHeader(); renderAgenda(); }, 60000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) { render(); checkReminders(); } });
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+})();
+</script>
+</body>
+</html>
